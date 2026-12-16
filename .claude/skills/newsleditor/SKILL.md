@@ -19,14 +19,14 @@ Do the steps in order. Run commands yourself where you can; the user has to do a
 4. **Start**: `npm start` (builds on first run, then serves at http://localhost:4321). Run it in the background or ask the user to run it in a terminal they keep open; it has to keep running.
 5. **First visit** (the user, in a browser): open http://localhost:4321. EmDash's setup asks for a site title and makes their account with a passkey; the first person becomes the Admin. Then the newsletter's setup asks for its name, sender, schedule, signature, logo (for the colors), voice, and where images live.
    - Help with the **voice** if they want: ask how the newsletter should sound, words they use or avoid, how long sections run, and write that up in their words. Don't invent a voice for them.
-   - If they plan to send from a laptop, point them to the README's "Images in sent emails" section: readers' mail apps can't load images from `localhost`.
+   - If they plan to send from a laptop, point them to "Images in sent emails" in `docs/hosting.md`: readers' mail apps can't load images from `localhost`.
 6. **Connect Claude**: on the Settings page (`/newsletter/setup`), step 5, an Admin makes a connection and gets a `claude mcp add …` command to run in a terminal. Or run `npm run connect-claude` (needs `ADMIN_TOKEN`, an admin API token, unless the server is `npm run dev`). Either way, a new Claude Code session is needed before the tools appear.
 7. **Check**: in the new session, call `newsletter__settings_get`. If `isDefault` is true, setup hasn't been saved yet: send them back to step 5.
 
 When things go wrong:
 
 - **Blank pages during development**: `npm run dev` clears old build files first. Use it rather than `astro dev` directly.
-- **Can't sign in from another computer**: passkeys need `https://` (or `localhost`). Put the server behind HTTPS (README, "On a server").
+- **Can't sign in from another computer**: passkeys need `https://` (or `localhost`). Put the server behind HTTPS (`docs/hosting.md`, "On a server").
 - **The newsletter tools are missing in Claude Code**: after an update, EmDash hides the plugin's tools until an Admin approves them again. Connect again (step 6).
 - **Port 4321 is taken**: `PORT=4322 npm start`.
 - **Changed `.env` but nothing changed**: settings for the database and storage are built in; `npm start` rebuilds when `.env` changes, `npm run build` does it otherwise.

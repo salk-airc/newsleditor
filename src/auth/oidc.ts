@@ -4,7 +4,7 @@ import type { OAuthProfile } from "@emdash-cms/auth";
 // or a sign-in service in front of one (at Salk, AIRC's, which holds the
 // Entra app so the newsletter's own computer never has its secret).
 //
-// Set in the environment (see README, "Sign in with your organisation"):
+// Set in the environment (see docs/hosting.md, "Sign in with your organization"):
 //
 // - OIDC_ISSUER: the provider's issuer, e.g. https://signin.example.org or
 //   https://login.microsoftonline.com/<tenant>/v2.0. Its endpoints come from

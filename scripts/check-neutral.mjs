@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 
 const PATTERN = "AIRC|Salk|Talmo|News & Vibes|airc\\.salk";
-const paths = ["src", "public", "scripts", ".emdash", "astro.config.mjs", "server.mjs", "README.md", ".claude"];
+const paths = ["src", "public", "scripts", ".emdash", "astro.config.mjs", "server.mjs", "README.md", "docs", ".claude"];
 
 let out = "";
 try {
