@@ -11,6 +11,7 @@ import {
   settingsSchema,
 } from "./settings.ts";
 import { EDITION_FORMAT } from "./format.ts";
+import { UploadError, type UploadImageInput, uploadImageInput, uploadImageOutput, uploadImagePiece } from "./upload.ts";
 import { publicMediaUrl } from "./media.ts";
 import { applyPatch, checkTheme, DEFAULT_THEME, type Theme, themePatchSchema, themeSchema } from "./theme.ts";
 
@@ -26,6 +27,8 @@ import { applyPatch, checkTheme, DEFAULT_THEME, type Theme, themePatchSchema, th
 //   edition, and its studio link. It doesn't create the edition: EmDash gives
 //   plugins no way to set a slug, and an edition's slug is its date, so Claude
 //   creates it with the core content_create tool.
+// - upload_image: an image from Claude, as base64 in pieces, into media
+//   (upload.ts).
 // - edition_format: how an edition's body is written (format.ts), HTML boxes
 //   included; next_edition returns it too.
 // - settings_get / settings_update: name, schedule, subject format, starter,
@@ -263,10 +266,13 @@ export function createPlugin() {
     // add_item fetches the page behind any link it's given, so it can't list
     // hosts up front. EmDash still blocks private and internal addresses on
     // every request and redirect.
-    capabilities: ["network:request:unrestricted", "content:read"],
+    // media:write: upload_image stores Claude's images as media.
+    capabilities: ["network:request:unrestricted", "content:read", "media:write"],
 
     storage: {
       items: { indexes: ["status", "addedAt", "urlKey", "usedIn"] },
+      // Images upload_image is still receiving, by upload id (upload.ts).
+      uploads: { indexes: ["at"] },
       // Keyed by newsletter ("default"): a StoredTheme, a StoredSettings.
       themes: { indexes: [] },
       settings: { indexes: [] },
@@ -410,6 +416,25 @@ export function createPlugin() {
             voice: settings.voice,
             format: EDITION_FORMAT,
           };
+        },
+      },
+
+      // An image from Claude, in base64 pieces (upload.ts).
+      "upload-image": {
+        permission: "media:upload",
+        input: uploadImageInput,
+        handler: async (ctx) => {
+          const input = ctx.input as UploadImageInput;
+          try {
+            return await uploadImagePiece(
+              ctx.storage.uploads as Parameters<typeof uploadImagePiece>[0],
+              ctx.media && "upload" in ctx.media && ctx.media.upload ? (ctx.media as Parameters<typeof uploadImagePiece>[1]) : undefined,
+              input,
+            );
+          } catch (err) {
+            if (err instanceof UploadError) throw PluginRouteError.badRequest(err.message);
+            throw err;
+          }
         },
       },
 
@@ -578,6 +603,13 @@ export function createPlugin() {
           route: "next-edition",
           input: nextEditionInput,
           output: nextEditionOutput,
+        },
+        upload_image: {
+          description:
+            "Put an image into the newsletter's media, to use in an edition or the theme: a picture you made or were given as a file. A call carries text, so send the file as base64, in pieces of up to 100,000 characters: the first call without upload, then each next piece with the upload id it returned, the final one with last: true. That returns the image's path (/_emdash/api/media/file/...) for ![alt](path) or an <img src>. First make it small, which makes it fewer pieces: about 1600 pixels wide at most, JPEG for photos, PNG for graphics with text; under 8 MB. For an image already on the web, media_upload with its url is quicker.",
+          route: "upload-image",
+          input: uploadImageInput,
+          output: uploadImageOutput,
         },
         edition_format: {
           description:

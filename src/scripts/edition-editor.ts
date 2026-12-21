@@ -19,7 +19,7 @@ import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { htmlBoxProblems, joinedToBullet, placeholders, wordCount } from "../plugins/newsletter/checks.ts";
-import { starterBox } from "../plugins/newsletter/html-box.ts";
+import { HTML_BOX_LANG, starterBox } from "../plugins/newsletter/html-box.ts";
 import { type Frame, type FrameName, imageHints } from "../plugins/newsletter/email.ts";
 import { frameColors, renderDesignedEmail } from "../plugins/newsletter/email-designed.ts";
 import { formatDate } from "../plugins/newsletter/editions.ts";
@@ -34,6 +34,7 @@ import {
   parseStyling,
   STYLED,
   type Styling,
+  stylingCss,
   stylingSpec,
   textColor,
   type TextColor,
@@ -442,10 +443,39 @@ export async function startEditor(root: HTMLElement): Promise<void> {
     return null;
   }
 
+  /**
+   * Whether the selection is inside one ```html box (html-box.ts), where the
+   * text is HTML: the bar then writes tags, not markdown.
+   */
+  function inHtmlBox(v: EditorView): boolean {
+    const { from, to } = v.state.selection.main;
+    const first = v.state.doc.lineAt(from).number;
+    const last = v.state.doc.lineAt(to).number;
+    let fence: { marks: string; lang: string; line: number } | null = null;
+    for (let n = 1; n <= last; n++) {
+      const text = v.state.doc.line(n).text;
+      const m = /^(`{3,}|~{3,})\s*([\w-]*)/.exec(text);
+      if (m) {
+        if (!fence) fence = { marks: m[1]!, lang: m[2]!.toLowerCase(), line: n };
+        else if (text.trim().startsWith(fence.marks) && !m[2]) {
+          // The box closes before the selection ends: not all inside it.
+          if (n >= first) return false;
+          fence = null;
+        }
+      }
+    }
+    return !!fence && fence.lang === HTML_BOX_LANG && fence.line < first;
+  }
+  let html = false;
+  const textLabel = $<HTMLElement>("[data-textbar] .imagebar__label");
+
   const toolbarNote = $<HTMLElement>("[data-toolbar-note]");
   function showTextBar(v: EditorView) {
     const sel = v.state.selection.main;
-    styled = styledAt(v);
+    html = doc === "body" && inHtmlBox(v);
+    textLabel.textContent = html ? "HTML" : "Text";
+    textLabel.title = html ? "Inside an HTML box: the buttons write HTML tags" : "";
+    styled = html ? null : styledAt(v);
     // The image bar has the row on an image's line; the Slack post has no styles.
     textBar.hidden = doc !== "body" || !imageBar.hidden;
     toolbarNote.hidden = doc === "body";
@@ -457,10 +487,13 @@ export async function startEditor(root: HTMLElement): Promise<void> {
       .querySelectorAll<HTMLButtonElement>("button:not([data-text-list]):not([data-insert-html])")
       .forEach((b) => (b.disabled = off));
     customColor.disabled = off;
-    const kind = listKind(v);
+    const kind = html ? null : listKind(v);
     textBar.querySelectorAll<HTMLButtonElement>("[data-text-list]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.textList === kind));
+      // Markdown lists don't work inside HTML; a box inside a box doesn't either.
+      b.disabled = html;
     });
+    $<HTMLButtonElement>("[data-insert-html]").disabled = html;
     const s = styled?.styling ?? NO_STYLING;
     const press = (attr: string, value: string | null) =>
       textBar.querySelectorAll<HTMLButtonElement>(`[${attr}]`).forEach((b) => {
@@ -479,6 +512,7 @@ export async function startEditor(root: HTMLElement): Promise<void> {
    * The words stay selected, so another style can follow.
    */
   function restyle(change: Partial<Styling>, { focus = true } = {}) {
+    if (html) return htmlStyle(change, focus);
     const sel = editor.state.selection.main;
     const ref: StyledRef | null =
       styled ?? (sel.empty ? null : { from: sel.from, to: sel.to, words: editor.state.sliceDoc(sel.from, sel.to), styling: NO_STYLING });
@@ -497,8 +531,65 @@ export async function startEditor(root: HTMLElement): Promise<void> {
     if (focus) editor.focus();
   }
 
+  // ------------------------------------------- inside an HTML box: tags --
+
+  /** Wraps the selection in open/close tags, or takes them off when they're already right around it. */
+  function toggleTag(open: string, close: string, { focus = true } = {}) {
+    const sel = editor.state.selection.main;
+    if (sel.empty) return;
+    const doc = editor.state;
+    if (doc.sliceDoc(sel.from - open.length, sel.from) === open && doc.sliceDoc(sel.to, sel.to + close.length) === close) {
+      editor.dispatch({
+        changes: [
+          { from: sel.from - open.length, to: sel.from, insert: "" },
+          { from: sel.to, to: sel.to + close.length, insert: "" },
+        ],
+        selection: { anchor: sel.from - open.length, head: sel.to - open.length },
+      });
+    } else {
+      const words = doc.sliceDoc(sel.from, sel.to);
+      const from = sel.from + (words.length - words.trimStart().length);
+      const to = sel.to - (words.length - words.trimEnd().length);
+      if (from >= to) return;
+      editor.dispatch({
+        changes: [
+          { from, insert: open },
+          { from: to, insert: close },
+        ],
+        selection: { anchor: from + open.length, head: to + open.length },
+      });
+    }
+    if (focus) editor.focus();
+  }
+
+  // Simple inline tags the bar writes, and takes off again with Clear style.
+  const INLINE_TAG = /<\/?(?:b|strong|i|em|u)>|<span(?:\s+style="[^"]*")?>|<\/span>/gi;
+
+  /** A color, highlight or size inside a box: a <span> in the theme's colors; Clear takes the tags off. */
+  function htmlStyle(change: Partial<Styling>, focus: boolean) {
+    const sel = editor.state.selection.main;
+    if (sel.empty) return;
+    const css = stylingCss({ ...NO_STYLING, ...change }, theme.colors);
+    if (css) return toggleTag(`<span style="${css}">`, "</span>", { focus });
+    // Only Clear style sends every style at once; "Normal" size alone has nothing to add.
+    if (Object.keys(change).length < Object.keys(NO_STYLING).length) return;
+    // Clear: the tags in the selection, and any wrapped right around it.
+    let { from, to } = sel;
+    for (;;) {
+      const before = /(<(?:b|strong|i|em|u)>|<span(?:\s+style="[^"]*")?>)$/i.exec(editor.state.sliceDoc(Math.max(0, from - 200), from));
+      const after = /^(<\/(?:b|strong|i|em|u|span)>)/i.exec(editor.state.sliceDoc(to, to + 10));
+      if (!before || !after) break;
+      from -= before[1]!.length;
+      to += after[1]!.length;
+    }
+    const plain = editor.state.sliceDoc(from, to).replace(INLINE_TAG, "");
+    editor.dispatch({ changes: { from, to, insert: plain }, selection: { anchor: from, head: from + plain.length } });
+    if (focus) editor.focus();
+  }
+
   /** Bold (**) or italic (*): takes the marks off when the selection already has them, else puts them on. */
   function toggleWrap(mark: string) {
+    if (html) return toggleTag(mark === "**" ? "<b>" : "<i>", mark === "**" ? "</b>" : "</i>");
     const sel = editor.state.selection.main;
     if (sel.empty) return;
     const n = mark.length;
@@ -599,7 +690,9 @@ export async function startEditor(root: HTMLElement): Promise<void> {
     b.addEventListener("click", () => restyle({ mark: toggled(b, b.dataset.textMark!) as TextMark | null })),
   );
   const underline = $<HTMLButtonElement>("[data-text-underline]");
-  underline.addEventListener("click", () => restyle({ underline: underline.getAttribute("aria-pressed") !== "true" }));
+  underline.addEventListener("click", () =>
+    html ? toggleTag("<u>", "</u>") : restyle({ underline: underline.getAttribute("aria-pressed") !== "true" }),
+  );
   textBar.querySelectorAll<HTMLButtonElement>("[data-text-size]").forEach((b) =>
     b.addEventListener("click", () => restyle({ size: (b.dataset.textSize || null) as Styling["size"] })),
   );

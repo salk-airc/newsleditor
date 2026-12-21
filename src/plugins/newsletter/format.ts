@@ -7,7 +7,7 @@ export const EDITION_FORMAT = `An edition's body is markdown, which newsleditor 
 
 - "### 1. Title" makes a section. The number orders the sections and isn't shown.
 - Paragraphs, **bold**, *italics*, [links](https://example.org) and "- " bullets as usual.
-- ![What the picture shows](/_emdash/api/media/file/ID.png "w=320") is an image: upload it with media_upload and use the path it returns, never an image from another site. "w=NNN" sets its width in pixels; "frame=accent", "accent2", "grey", "none" or a color like "#c0392b" its frame. The alt text is its caption. Images on consecutive lines sit side by side.
+- ![What the picture shows](/_emdash/api/media/file/ID.png "w=320") is an image: put it in the newsletter with upload_image (a file you made or were given, sent in base64 pieces) or media_upload (an image already on the web, by its url), and use the path it returns; never link an image on another site. "w=NNN" sets its width in pixels; "frame=accent", "accent2", "grey", "none" or a color like "#c0392b" its frame. The alt text is its caption. Images on consecutive lines sit side by side.
 - "> text" makes a tinted callout card in the theme's colors.
 - [Register](https://example.org "button") alone on a line makes a button.
 - [words]{…} styles words on one line: a color (accent, accent2, muted, #rrggbb), a highlight (mark, mark-accent, mark-accent2), big or small, underline, any together: [Deadline Friday]{accent mark}. Sparingly.

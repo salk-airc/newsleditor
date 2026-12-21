@@ -21,7 +21,9 @@ The left side is markdown. The right side shows it as the email, the Slack post,
 | A ` ```html ` block | An HTML box: your own HTML, for a colored box, columns or an event card. It's cleaned first: no scripts, forms or embeds, links only to http(s) and mailto, images only from the site's uploads. Write it for Outlook, with tables for layout and inline styles. The **HTML box** button in the text bar starts one, and Claude can write them |
 | `[ZOOM LINK]` | A placeholder, highlighted until you replace it |
 
-Put the cursor on an image's line to size, caption, frame, crop or rotate it. Select words to make them bold, italic, underlined, colored, highlighted, bigger or smaller. You can drag the bottom edge of a glow banner in the preview to change its height.
+Put the cursor on an image's line to size, caption, frame, crop or rotate it. Select words to make them bold, italic, underlined, colored, highlighted, bigger or smaller. Inside an HTML box the bar says **HTML** and writes tags instead (`<b>`, `<i>`, `<u>`, and a `<span>` in the theme's colors for colors, highlights and sizes), since markdown doesn't work there.
+
+Claude can put images into the newsletter itself, ones it made or you gave it, with its `upload_image` tool, and then use them in an edition or the theme. You can drag the bottom edge of a glow banner in the preview to change its height.
 
 ## Sending
 
