@@ -44,6 +44,7 @@ From the newsletter plugin (in Claude Code their names end in `newsletter__add_i
 | `add_item` | Filing a link and/or note for the next edition |
 | `list_items` | What's waiting in the inbox |
 | `next_edition` | The next edition's date, slug, subject, starter body, studio link, voice and the body's format. Creates nothing |
+| `upload_image` | Putting an image you made or were given into the newsletter: base64 in pieces of up to 100,000 characters, then use the path it returns |
 | `edition_format` | How an edition's body is written, HTML boxes included: read it before changing a draft |
 | `mark_used` | Taking the items a draft used out of the inbox |
 | `theme_get` / `theme_update` | The email's look: name, logo, colors, font, banner |
@@ -94,7 +95,7 @@ A paragraph or two. [Links](https://example.org) inline.
 ```
 
 - `### N. Title` makes a section; the number is dropped in the email but orders the sections.
-- `![alt](src "w=NNN")` sets an image's width in pixels; `frame=accent2` (or `accent`, `grey`, `none`, or a color like `#c0392b`) its frame. The alt text is shown as the caption. Images must be uploaded to the site (`media_upload`) and linked by the path it returns, never hotlinked from another site.
+- `![alt](src "w=NNN")` sets an image's width in pixels; `frame=accent2` (or `accent`, `grey`, `none`, or a color like `#c0392b`) its frame. The alt text is shown as the caption. Images must be uploaded to the site (`upload_image` for a file, `media_upload` for an image already on the web) and linked by the path it returns, never hotlinked from another site.
 - `> text` makes a callout; `[text](url "button")` alone on a line makes a button.
 - A fenced ` ```html ` block is an HTML box, for what markdown can't do (a colored box, two columns, an event card). Write it for Outlook: tables for layout, inline styles only, plain colors, images only from `media_upload`, links only http(s) or mailto. Anything else (scripts, forms, `url()` in styles, positioning) is taken out. `edition_format` has the details and an example.
 - `[words]{…}` styles words on one line: a color (`accent`, `accent2`, `muted`, `#rrggbb`), a highlight (`mark` yellow, `mark-accent`, `mark-accent2`), `big` or `small`, `underline`, any together (`[Deadline Friday]{accent mark}`). Use it sparingly, for what must stand out; the words can't contain a link.
