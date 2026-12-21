@@ -606,7 +606,7 @@ export function createPlugin() {
         },
         upload_image: {
           description:
-            "Put an image into the newsletter's media, to use in an edition or the theme: a picture you made or were given as a file. A call carries text, so send the file as base64, in pieces of up to 100,000 characters: the first call without upload, then each next piece with the upload id it returned, the final one with last: true. That returns the image's path (/_emdash/api/media/file/...) for ![alt](path) or an <img src>. First make it small, which makes it fewer pieces: about 1600 pixels wide at most, JPEG for photos, PNG for graphics with text; under 8 MB. For an image already on the web, media_upload with its url is quicker.",
+            "Put an image into the newsletter's media, to use in an edition or the theme: a picture you made or were given as a file. A call carries text, so send the file as base64, in pieces of up to 100,000 characters: the first call without upload, then each next piece with the upload id it returned, the final one with last: true. That returns the image's path (/_emdash/api/media/file/...) for ![alt](path), or as an image's source in an HTML box. First make it small, which makes it fewer pieces: about 1600 pixels wide at most, JPEG for photos, PNG for graphics with text; under 8 MB. For an image already on the web, media_upload with its url is quicker.",
           route: "upload-image",
           input: uploadImageInput,
           output: uploadImageOutput,
